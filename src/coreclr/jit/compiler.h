@@ -7704,6 +7704,7 @@ public:
         OAK_EQUAL,
         OAK_NOT_EQUAL,
         OAK_SUBRANGE,
+        OAK_SWITCH_TGT,
         OAK_NO_THROW,
         OAK_COUNT
     };
@@ -7947,7 +7948,7 @@ public:
             {
                 return false;
             }
-            else if (assertionKind == OAK_NO_THROW)
+            else if ((assertionKind == OAK_NO_THROW) || (assertionKind == OAK_SWITCH_TGT))
             {
                 assert(op2.kind == O2K_INVALID);
                 return HasSameOp1(that, vnBased);
@@ -8112,6 +8113,7 @@ public:
     // Implied assertion functions.
     void optImpliedAssertions(AssertionIndex assertionIndex, ASSERT_TP& activeAssertions);
     void optImpliedByTypeOfAssertions(ASSERT_TP& activeAssertions);
+    void optCreateJumpTableImpliedAssertions(const BasicBlock* switchBb);
     void optImpliedByConstAssertion(AssertionDsc* curAssertion, ASSERT_TP& result);
 
 #ifdef DEBUG

@@ -840,6 +840,10 @@ void Compiler::optPrintAssertion(AssertionDsc* curAssertion, AssertionIndex asse
     {
         printf(" in ");
     }
+    else if (curAssertion->assertionKind == OAK_SWITCH_TGT)
+    {
+        printf(" switch target ");
+    }
     else if (curAssertion->assertionKind == OAK_EQUAL)
     {
         if (curAssertion->op1.kind == O1K_LCLVAR)
@@ -871,7 +875,7 @@ void Compiler::optPrintAssertion(AssertionDsc* curAssertion, AssertionIndex asse
         printf(" ?assertionKind? ");
     }
 
-    if (curAssertion->op1.kind != O1K_ARR_BND)
+    if ((curAssertion->op1.kind != O1K_ARR_BND) && (curAssertion->assertionKind != OAK_SWITCH_TGT))
     {
         switch (curAssertion->op2.kind)
         {
@@ -2268,6 +2272,21 @@ void Compiler::optAssertionGen(GenTree* tree)
         case GT_JTRUE:
             assertionInfo = optAssertionGenJtrue(tree);
             break;
+
+        case GT_SWITCH:
+        {
+            ValueNum swithTgtVN = optConservativeNormalVN(tree->gtGetOp1());
+            if (swithTgtVN != ValueNumStore::NoVN)
+            {
+                AssertionDsc assertion  = {};
+                assertion.assertionKind = OAK_SWITCH_TGT;
+                assertion.op1.vn        = swithTgtVN;
+                assertion.op1.kind      = O1K_VN;
+                assertion.op2.kind      = O2K_INVALID;
+                assertionInfo           = optAddAssertion(&assertion);
+            }
+            break;
+        }
 
         default:
             // All other gtOper node kinds, leave 'assertionIndex' = NO_ASSERTION_INDEX
@@ -5591,6 +5610,94 @@ void Compiler::optImpliedAssertions(AssertionIndex assertionIndex, ASSERT_TP& ac
     }
 }
 
+//------------------------------------------------------------------------
+// optCreateJumpTableImpliedAssertions: Create assertions for the switch statement
+//     for each of its jump targets.
+//
+// Arguments:
+//      switchBb - The switch statement block.
+//
+void Compiler::optCreateJumpTableImpliedAssertions(const BasicBlock* switchBb)
+{
+    assert(!optLocalAssertionProp);
+    assert(switchBb->KindIs(BBJ_SWITCH));
+    assert(switchBb->lastStmt() != nullptr);
+
+    GenTree* switchTree = switchBb->lastStmt()->GetRootNode()->gtEffectiveVal();
+    assert(switchTree->OperIs(GT_SWITCH));
+
+    // bbsCount is uint32_t, but it's unlikely to be more than INT32_MAX.
+    noway_assert(switchBb->GetSwitchTargets()->bbsCount <= INT32_MAX);
+
+    ValueNum opVN = optConservativeNormalVN(switchTree->gtGetOp1());
+    if (opVN == ValueNumStore::NoVN)
+    {
+        return;
+    }
+
+    var_types type = vnStore->TypeOfVN(opVN);
+    if (type != TYP_INT)
+    {
+        // TODO-CQ: TYP_LONG requires a bit more logic since GT_SWITCH's op is always TYP_INT-typed,
+        // so longs are casted to int before the switch.
+        return;
+    }
+
+    // Typically, the switch value is ADD(X, -cns), so we actually want to create the assertions
+    // for X rather than for ADD node.
+    //
+    int offset = 0;
+    vnStore->PeelOffsetsI32(&opVN, &offset);
+
+    int        jumpCount  = static_cast<int>(switchBb->GetSwitchTargets()->bbsCount);
+    FlowEdge** jumpTable  = switchBb->GetSwitchTargets()->bbsDstTab;
+    bool       hasDefault = switchBb->GetSwitchTargets()->bbsHasDefault;
+
+    for (int jmpTargetIdx = 0; jmpTargetIdx < jumpCount; jmpTargetIdx++)
+    {
+        // Is this target a default case?
+        const bool isDefault = hasDefault && (jmpTargetIdx == jumpCount - 1);
+
+        if (isDefault)
+        {
+            // We probably can create some useful assertions for the default case as well.
+            break;
+        }
+
+        // The value for each target is jmpTargetIdx - offset.
+        if (CheckedOps::SubOverflows(jmpTargetIdx, offset, false))
+        {
+            continue;
+        }
+        int value = jmpTargetIdx - offset;
+
+        // Create "VN == value" assertion.
+        AssertionDsc assertion   = {};
+        assertion.assertionKind  = OAK_EQUAL;
+        assertion.op1.lclNum     = BAD_VAR_NUM;
+        assertion.op1.vn         = opVN;
+        assertion.op1.kind       = O1K_LCLVAR;
+        assertion.op2.vn         = vnStore->VNForIntCon(value);
+        assertion.op2.u1.iconVal = value;
+        assertion.op2.kind       = O2K_CONST_INT;
+        assertion.op2.SetIconFlag(GTF_EMPTY);
+        AssertionIndex newAssertIdx = optAddAssertion(&assertion);
+
+        BasicBlock* target = jumpTable[jmpTargetIdx]->getDestinationBlock();
+        // Skip fall-through blocks
+        if (target->KindIs(BBJ_ALWAYS) && target->isEmpty())
+        {
+            target = target->GetTarget();
+        }
+
+        if ((newAssertIdx != NO_ASSERTION_INDEX) &&
+            !BitVecOps::IsMember(apTraits, target->bbAssertionIn, newAssertIdx - 1))
+        {
+            BitVecOps::AddElemD(apTraits, target->bbAssertionIn, newAssertIdx - 1);
+        }
+    }
+}
+
 /*****************************************************************************
  *
  *   Given a set of active assertions this method computes the set
@@ -6486,6 +6593,12 @@ PhaseStatus Compiler::optAssertionPropMain()
     {
         // Compute any implied non-Null assertions for block->bbAssertionIn
         optImpliedByTypeOfAssertions(block->bbAssertionIn);
+
+        if (block->KindIs(BBJ_SWITCH))
+        {
+            // Propagate the assertions to the jump table entries.
+            optCreateJumpTableImpliedAssertions(block);
+        }
     }
 
 #ifdef DEBUG
