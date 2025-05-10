@@ -34,3 +34,4 @@ endif()
 
 add_subdirectory(Bootstrap)
 add_subdirectory(Runtime)
+add_subdirectory(zerolib.native)

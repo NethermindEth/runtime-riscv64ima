@@ -5,7 +5,7 @@ set(COMMON_RUNTIME_SOURCES
     rhassert.cpp
     CachedInterfaceDispatch.cpp
     Crst.cpp
-    DebugHeader.cpp
+    # DebugHeader.cpp
     MethodTable.cpp
     EHHelpers.cpp
     event.cpp
@@ -217,10 +217,10 @@ list(APPEND RUNTIME_SOURCES_ARCH_ASM
 convert_to_absolute_path(ARCH_SOURCES_DIR ${ARCH_SOURCES_DIR})
 include_directories(${ARCH_SOURCES_DIR})
 
-if(NOT CLR_CMAKE_TARGET_ARCH_WASM)
-  set(FEATURE_PERFTRACING 1)
-  set(FEATURE_EVENT_TRACE 1)
-endif()
+#if(NOT CLR_CMAKE_TARGET_ARCH_WASM)
+#  set(FEATURE_PERFTRACING 1)
+#  set(FEATURE_EVENT_TRACE 1)
+#endif()
 
 if(FEATURE_PERFTRACING)
   add_definitions(-DFEATURE_PERFTRACING)
@@ -260,8 +260,8 @@ add_definitions(-D_LIB)
 # add_definitions(-DSTRESS_HEAP)
 
 if(CLR_CMAKE_TARGET_WIN32)
-  set(FEATURE_ETW 1)
-  add_definitions(-DFEATURE_ETW)
+  #set(FEATURE_ETW 1)
+  #add_definitions(-DFEATURE_ETW)
   add_definitions(-DFEATURE_SUSPEND_REDIRECTION)
   if (CLR_CMAKE_TARGET_ARCH_AMD64 OR CLR_CMAKE_TARGET_ARCH_ARM64)
     add_definitions(-DFEATURE_SPECIAL_USER_MODE_APC)

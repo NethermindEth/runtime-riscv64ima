@@ -38,7 +38,7 @@ typedef uint32_t            UInt32_BOOL;    // windows 4-byte BOOL, 0 -> false, 
 #define UInt32_FALSE        0
 #define UInt32_TRUE         1
 
-#if defined(FEATURE_EVENT_TRACE) && !defined(_INC_WINDOWS)
+#if 1 //defined(FEATURE_EVENT_TRACE) && !defined(_INC_WINDOWS)
 typedef int BOOL;
 typedef void* LPVOID;
 typedef uint32_t UINT;

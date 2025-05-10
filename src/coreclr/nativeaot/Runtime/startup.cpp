@@ -383,7 +383,7 @@ extern "C" bool RhInitialize(bool isDll)
         return false;
 
     // Populate the values needed for debugging
-    PopulateDebugHeaders();
+    // PopulateDebugHeaders();
 
     return true;
 }
