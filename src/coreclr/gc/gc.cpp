@@ -55,7 +55,7 @@ namespace WKS {
 #include "gcimpl.h"
 #include "gcpriv.h"
 
-#ifdef TARGET_AMD64
+#if 0
 #define USE_VXSORT
 #else
 #define USE_INTROSORT
