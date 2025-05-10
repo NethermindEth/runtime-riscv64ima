@@ -140,6 +140,7 @@ namespace ILCompiler.DependencyAnalysis
 
         public void InitializeEHInfo(ObjectData ehInfo)
         {
+            if (!SettingsTunnel.EmitEHInfo) return;
             Debug.Assert(_ehInfo == null);
             if (ehInfo != null)
                 _ehInfo = new MethodExceptionHandlingInfoNode(_method, ehInfo);

@@ -109,7 +109,7 @@ namespace ILCompiler.ObjectWriter
                     lsdaSectionWriter.EmitSymbolReference(RelocType.IMAGE_REL_BASED_RELPTR32, symbolName, 0);
                 }
 
-                if (nodeWithCodeInfo.GCInfo is not null)
+                if (SettingsTunnel.EmitGCInfo && nodeWithCodeInfo.GCInfo is not null)
                 {
                     lsdaSectionWriter.Write(nodeWithCodeInfo.GCInfo);
                 }
