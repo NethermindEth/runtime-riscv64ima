@@ -1,0 +1,21 @@
+#!/bin/bash
+export TOP_DIR="$(cd "$(dirname "$(which "$0")")" ; pwd -P)"
+
+interactive="-t"
+
+if [ -t 0 ] ; then
+    interactive="-it"
+fi
+
+pushd "${TOP_DIR}" > /dev/null 2> /dev/null
+image="$(docker build --platform linux/amd64 -q --build-arg "HOME_PATH=$(pwd)" -f riscv64ima-Dockerfile .)"
+if [ "$?" != "0" ] ; then
+    echo "Docker build failed" >&2
+    exit 1
+fi
+
+#docker run -e ROOTFS_DIR=$(pwd)/crossrootfs/riscv64 -v$(pwd):$(pwd) -w $(pwd) --rm $interactive ${image} $@
+docker run -e ROOTFS_DIR=$(pwd)/crossrootfs/riscv64 --platform linux/amd64 --privileged --mount type=bind,src=$(pwd),dst=$(pwd) -w $(pwd) --rm $interactive ${image} $@
+ret_code="$?"
+popd > /dev/null 2> /dev/null
+exit $ret_code
